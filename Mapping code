@@ -1,0 +1,245 @@
+// Smart Area Coverage Robot - Perimeter Mapping + Boustrophedon
+// Phase 1: Map the perimeter (go around the area)
+// Phase 2: Systematic coverage using mapped boundaries
+// IR Sensor: A0
+// Motor A: IN1=D7, IN2=D6, ENA=D3 (PWM)
+// Motor B: IN3=D5, IN4=D4, ENB=D11 (PWM)
+
+// IR sensor pin
+const int irPin = A0;  // Analog pin connected to IR sensor
+
+// Motor A pins
+const int motor1Pin1 = 7;  // IN1
+const int motor1Pin2 = 6;  // IN2
+
+// Motor B pins  
+const int motor2Pin1 = 5;  // IN3
+const int motor2Pin2 = 4;  // IN4
+
+// Enable pins for speed control (PWM pins)
+const int enableA = 3;     // ENA pin (PWM)
+const int enableB = 11;    // ENB pin (PWM)
+
+// Variables
+int irValue;
+const int irThreshold = 700;    // IR threshold to detect edge/wall
+const int motorSpeed = 80;      // Speed for movement
+const int turnSpeed = 100;      // Speed for turning
+
+// Robot states
+enum RobotState {
+  MAPPING_PERIMETER,
+  COVERAGE_PHASE,
+  COMPLETED
+};
+
+RobotState currentState = MAPPING_PERIMETER;
+
+// Mapping variables
+int cornersFound = 0;
+unsigned long mappingStartTime = 0;
+unsigned long lastCheckTime = 0;
+
+// Coverage variables
+bool movingRight = true;
+int lineCount = 0;
+unsigned long lineStartTime = 0;
+bool inLineCoverage = false;
+
+void setup() {
+  Serial.begin(9600);
+
+  // Set up pins
+  pinMode(irPin, INPUT);
+  pinMode(motor1Pin1, OUTPUT);
+  pinMode(motor1Pin2, OUTPUT);
+  pinMode(motor2Pin1, OUTPUT);
+  pinMode(motor2Pin2, OUTPUT);
+  pinMode(enableA, OUTPUT);
+  pinMode(enableB, OUTPUT);
+
+  stopMotors();
+
+  Serial.println("===== SMART AREA COVERAGE ROBOT (IR SENSOR) =====");
+  Serial.println("Phase 1: Mapping perimeter...");
+  Serial.println("Phase 2: Systematic coverage...");
+  Serial.println("Place robot near a corner and start!");
+
+  delay(3000);
+  startPerimeterMapping();
+}
+
+void loop() {
+  irValue = analogRead(irPin);
+  Serial.println(irValue); // For debugging
+
+  switch (currentState) {
+    case MAPPING_PERIMETER:
+      mapPerimeter();
+      break;
+
+    case COVERAGE_PHASE:
+      performCoverage();
+      break;
+
+    case COMPLETED:
+      stopMotors();
+      delay(1000);
+      break;
+  }
+
+  delay(50);
+}
+
+// -------------------- Mapping --------------------
+void startPerimeterMapping() {
+  Serial.println("=== PHASE 1: PERIMETER MAPPING ===");
+  mappingStartTime = millis();
+  cornersFound = 0;
+
+  // Move forward to find first edge
+  findInitialEdge();
+}
+
+void findInitialEdge() {
+  Serial.println("Finding initial edge...");
+  while (irValue < irThreshold) {
+    moveForward();
+    delay(100);
+    irValue = analogRead(irPin);
+  }
+  stopMotors();
+  delay(300);
+  Serial.println("Initial edge detected! Starting perimeter trace...");
+}
+
+void mapPerimeter() {
+  // Wall-following logic using IR sensor
+  if (irValue >= irThreshold) {
+    // Edge detected - turn left
+    Serial.println("Edge detected - turning left");
+    turnLeft();
+    delay(400);
+    cornersFound++;
+    Serial.println("Corner " + String(cornersFound) + " detected");
+  } else {
+    // Path clear - move forward
+    moveForward();
+    delay(200);
+  }
+
+  // Complete mapping after 4 corners or timeout
+  if (cornersFound >= 4 || (millis() - mappingStartTime > 15000)) {
+    completePerimeterMapping();
+  }
+}
+
+// -------------------- Coverage --------------------
+void completePerimeterMapping() {
+  stopMotors();
+  Serial.println("=== PERIMETER MAPPING COMPLETE ===");
+  Serial.println("Corners found: " + String(cornersFound));
+  currentState = COVERAGE_PHASE;
+  startCoveragePattern();
+}
+
+void startCoveragePattern() {
+  lineCount = 1;
+  lineStartTime = millis();
+  inLineCoverage = true;
+  movingRight = true;
+  Serial.println("Starting systematic coverage pattern...");
+}
+
+void performCoverage() {
+  if (inLineCoverage) {
+    coverLine();
+  } else {
+    positionForNextLine();
+  }
+}
+
+void coverLine() {
+  if (irValue >= irThreshold) {
+    Serial.println("Edge detected! Line " + String(lineCount) + " complete");
+    endCurrentLine();
+  } else if (millis() - lineStartTime >= 4000) {
+    Serial.println("Line " + String(lineCount) + " time complete");
+    endCurrentLine();
+  } else {
+    if (movingRight) moveForward();
+    else moveBackward();
+  }
+}
+
+void endCurrentLine() {
+  stopMotors();
+  delay(300);
+  inLineCoverage = false;
+}
+
+void positionForNextLine() {
+  Serial.println("Moving to next line...");
+  if (movingRight) turnLeft();
+  else turnRight();
+  delay(400);
+
+  moveForward();
+  delay(700);
+
+  if (movingRight) turnLeft();
+  else turnRight();
+  delay(400);
+
+  stopMotors();
+  lineCount++;
+  lineStartTime = millis();
+  inLineCoverage = true;
+  movingRight = !movingRight;
+}
+
+// -------------------- Movement Functions --------------------
+void moveForward() {
+  analogWrite(enableA, motorSpeed);
+  analogWrite(enableB, motorSpeed);
+  digitalWrite(motor1Pin1, HIGH);
+  digitalWrite(motor1Pin2, LOW);
+  digitalWrite(motor2Pin1, LOW);
+  digitalWrite(motor2Pin2, HIGH);
+}
+
+void moveBackward() {
+  analogWrite(enableA, motorSpeed);
+  analogWrite(enableB, motorSpeed);
+  digitalWrite(motor1Pin1, LOW);
+  digitalWrite(motor1Pin2, HIGH);
+  digitalWrite(motor2Pin1, HIGH);
+  digitalWrite(motor2Pin2, LOW);
+}
+
+void turnLeft() {
+  analogWrite(enableA, turnSpeed);
+  analogWrite(enableB, turnSpeed);
+  digitalWrite(motor1Pin1, LOW);
+  digitalWrite(motor1Pin2, HIGH);
+  digitalWrite(motor2Pin1, LOW);
+  digitalWrite(motor2Pin2, HIGH);
+}
+
+void turnRight() {
+  analogWrite(enableA, turnSpeed);
+  analogWrite(enableB, turnSpeed);
+  digitalWrite(motor1Pin1, HIGH);
+  digitalWrite(motor1Pin2, LOW);
+  digitalWrite(motor2Pin1, HIGH);
+  digitalWrite(motor2Pin2, LOW);
+}
+
+void stopMotors() {
+  analogWrite(enableA, 0);
+  analogWrite(enableB, 0);
+  digitalWrite(motor1Pin1, LOW);
+  digitalWrite(motor1Pin2, LOW);
+  digitalWrite(motor2Pin1, LOW);
+  digitalWrite(motor2Pin2, LOW);
+}
