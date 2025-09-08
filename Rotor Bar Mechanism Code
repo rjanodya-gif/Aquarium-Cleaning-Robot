@@ -1,0 +1,105 @@
+#define RIGHT_MOTOR_IN1 4
+#define RIGHT_MOTOR_IN2 5
+#define LEFT_MOTOR_IN1 6
+#define LEFT_MOTOR_IN2 7
+
+// Sensor & control pins
+#define IRSENSOR 12
+#define RIGHT_DONE 11
+#define LEFT_DONE A0
+#define ENA 9   // Right motor enable
+#define ENB 10  // Left motor enable
+
+String position = "right"; 
+int irState;   // 0=BLACK, 1=WHITE (depends on sensor type)
+int rightSignal; // 0 = active, 1 = not active
+int leftSignal;  // 0 = active, 1 = not active
+
+
+void setup() {
+ pinMode(RIGHT_MOTOR_IN1, OUTPUT);
+  pinMode(RIGHT_MOTOR_IN2, OUTPUT);
+  pinMode(LEFT_MOTOR_IN1, OUTPUT);
+  pinMode(LEFT_MOTOR_IN2, OUTPUT);
+
+  pinMode(IRSENSOR, INPUT);
+  pinMode(RIGHT_DONE, INPUT_PULLUP);  // D9 with pullup
+  pinMode(LEFT_DONE, INPUT_PULLUP);   // D8 with pullup
+
+  pinMode(ENA, OUTPUT);
+  pinMode(ENB, OUTPUT);
+
+  Serial.begin(9600);
+  Serial.println("System Started...");
+}
+
+void loop() {
+ irState = digitalRead(IRSENSOR);   // 0=BLACK, 1=WHITE (depends on sensor type)
+ rightSignal = digitalRead(RIGHT_DONE); // 0 = active, 1 = not active
+ leftSignal  = digitalRead(LEFT_DONE);  // 0 = active, 1 = not active
+
+ 
+
+while (true) {
+irState = digitalRead(IRSENSOR);   // 0=BLACK, 1=WHITE (depends on sensor type)
+ 
+ 
+if (irState == 0){
+
+  Serial.println("ir detected");
+
+  if(position=="right"){
+    Serial.println("turn left");
+    position="left";
+    while (true){
+   leftSignal  = digitalRead(LEFT_DONE);  // 0 = active, 1 = not activee
+   Serial.println(leftSignal);
+   analogWrite(ENB, 100);
+    digitalWrite(RIGHT_MOTOR_IN1, LOW);
+    digitalWrite(RIGHT_MOTOR_IN2, LOW);
+    digitalWrite(LEFT_MOTOR_IN1, HIGH);
+    digitalWrite(LEFT_MOTOR_IN2, LOW);
+    if(leftSignal==0){
+      break;
+    }
+    }
+  }
+else{
+  position="right";
+  Serial.println("turn right");
+  
+  while (true){
+    rightSignal = digitalRead(RIGHT_DONE); // 0 = active, 1 = not active
+    Serial.println(rightSignal);
+    analogWrite(ENA, 100);
+    digitalWrite(RIGHT_MOTOR_IN1, HIGH);
+  digitalWrite(RIGHT_MOTOR_IN2, LOW);
+  digitalWrite(LEFT_MOTOR_IN1, LOW);
+  digitalWrite(LEFT_MOTOR_IN2, LOW);
+
+    if(rightSignal==0){
+      break;
+    }
+}
+
+}
+
+}
+analogWrite(ENA, 100);
+analogWrite(ENB, 100);
+  digitalWrite(RIGHT_MOTOR_IN1, HIGH);
+  digitalWrite(RIGHT_MOTOR_IN2, LOW);
+  digitalWrite(LEFT_MOTOR_IN1, HIGH);
+  digitalWrite(LEFT_MOTOR_IN2, LOW);
+  Serial.println("moter fowerd");
+
+}
+
+ 
+
+
+
+
+
+
+}
